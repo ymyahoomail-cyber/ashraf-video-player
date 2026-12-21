@@ -101,4 +101,350 @@ class PlayerActivity : AppCompatActivity() {
         btnSpeed = findViewById(R.id.btnSpeed)
         btnAudio = findViewById(R.id.btnAudio)
         btnSubtitle = findViewById(R.id.btnSubtitle)
-        btnDecoder =
+        btnDecoder = findViewById(R.id.btnDecoder)
+        btnMore = findViewById(R.id.btnMore)
+
+        videoUriStr = intent.getStringExtra("VIDEO_URI") ?: return finish()
+        videoTitleStr = intent.getStringExtra("VIDEO_TITLE") ?: "Video"
+        findViewById<TextView>(R.id.tvTitle).text = videoTitleStr
+
+        initPlayer(Uri.parse(videoUriStr))
+        setupControls()
+        setupGestures()
+    }
+
+    private fun initPlayer(uri: Uri) {
+        val prefs = getSharedPreferences("myplayer_prefs", Context.MODE_PRIVATE)
+        val savedPos = prefs.getLong(videoUriStr, 0L)
+
+        player = ExoPlayer.Builder(this).build().also { p ->
+            playerView.player = p
+            p.setMediaItem(MediaItem.fromUri(uri))
+            p.prepare()
+            if (savedPos > 0) p.seekTo(savedPos)
+            p.playWhenReady = true
+        }
+        handler.post(updateSeekRunnable)
+    }
+
+    private fun showAudioTrackDialog() {
+        val p = player ?: return
+        val audioGroups = p.currentTracks.groups.filter { it.type == C.TRACK_TYPE_AUDIO }
+        val labels = mutableListOf<String>()
+        val overrides = mutableListOf<TrackSelectionOverride?>()
+        var checkedIndex = 0
+
+        audioGroups.forEach { group ->
+            for (i in 0 until group.length) {
+                val format = group.getTrackFormat(i)
+                val lang = format.language?.uppercase() ?: "TRACK"
+                val label = format.label ?: "Audio ${labels.size + 1}"
+                labels.add("$label ($lang)")
+                overrides.add(TrackSelectionOverride(group.mediaTrackGroup, listOf(i)))
+                if (group.isTrackSelected(i)) checkedIndex = labels.size - 1
+            }
+        }
+
+        if (labels.isEmpty()) {
+            Toast.makeText(this, "No audio tracks found", Toast.LENGTH_SHORT).show()
+            return
+        }
+
+        labels.add("Disable")
+        overrides.add(null)
+
+        AlertDialog.Builder(this)
+            .setTitle("Audio Track")
+            .setSingleChoiceItems(labels.toTypedArray(), checkedIndex) { dialog, which ->
+                val override = overrides[which]
+                val builder = p.trackSelectionParameters.buildUpon()
+                if (override == null) {
+                    builder.setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, true)
+                } else {
+                    builder.setTrackTypeDisabled(C.TRACK_TYPE_AUDIO, false)
+                    builder.setOverrideForType(override)
+                }
+                p.trackSelectionParameters = builder.build()
+                Toast.makeText(this, "Audio: ${labels[which]}", Toast.LENGTH_SHORT).show()
+                dialog.dismiss()
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
+
+    private fun showSubtitleDialog() {
+        val p = player ?: return
+        val textGroups = p.currentTracks.groups.filter { it.type == C.TRACK_TYPE_TEXT }
+        val labels = mutableListOf<String>()
+        val overrides = mutableListOf<TrackSelectionOverride?>()
+        var checkedIndex = -1
+
+        textGroups.forEach { group ->
+            for (i in 0 until group.length) {
+                val format = group.getTrackFormat(i)
+                val lang = format.language?.uppercase() ?: "SUB"
+                val label = format.label ?: "Subtitle ${labels.size + 1}"
+                labels.add("$label ($lang)")
+                overrides.add(TrackSelectionOverride(group.mediaTrackGroup, listOf(i)))
+                if (group.isTrackSelected(i)) checkedIndex = labels.size - 1
+            }
+        }
+
+        labels.add("Disable Subtitles")
+        overrides.add(null)
+        if (checkedIndex == -1) checkedIndex = labels.size - 1
+
+        AlertDialog.Builder(this)
+            .setTitle("Subtitle")
+            .setSingleChoiceItems(labels.toTypedArray(), checkedIndex) { dialog, which ->
+                val override = overrides[which]
+                val builder = p.trackSelectionParameters.buildUpon()
+                if (override == null) {
+                    builder.setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true)
+                } else {
+                    builder.setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
+                    builder.setOverrideForType(override)
+                }
+                p.trackSelectionParameters = builder.build()
+                Toast.makeText(this, labels[which], Toast.LENGTH_SHORT).show()
+                dialog.dismiss()
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
+
+    private fun showDecoderDialog() {
+        AlertDialog.Builder(this)
+            .setTitle("Select decoder")
+            .setSingleChoiceItems(decoders, decoderIndex) { dialog, which ->
+                decoderIndex = which
+                btnDecoder.text = decoderShort[which]
+                Toast.makeText(this, "Switched to ${decoders[which]}", Toast.LENGTH_SHORT).show()
+                dialog.dismiss()
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
+
+    private fun showMoreDialog() {
+        val options = arrayOf("Aspect Ratio", "Playback Speed", "Video Information")
+        AlertDialog.Builder(this)
+            .setTitle("More Options")
+            .setItems(options) { _, which ->
+                when (which) {
+                    0 -> {
+                        resizeModeIndex = (resizeModeIndex + 1) % resizeModes.size
+                        playerView.resizeMode = resizeModes[resizeModeIndex]
+                        Toast.makeText(this, resizeLabels[resizeModeIndex], Toast.LENGTH_SHORT).show()
+                    }
+                    1 -> {
+                        speedIndex = (speedIndex + 1) % speeds.size
+                        val spd = speeds[speedIndex]
+                        player?.setPlaybackSpeed(spd)
+                        btnSpeed.text = "${spd}X"
+                        Toast.makeText(this, "Speed: ${spd}X", Toast.LENGTH_SHORT).show()
+                    }
+                    2 -> {
+                        val dur = formatTime(player?.duration?.coerceAtLeast(0L) ?: 0L)
+                        AlertDialog.Builder(this)
+                            .setTitle("Information")
+                            .setMessage("File: $videoTitleStr\nDuration: $dur\nDecoder: ${decoders[decoderIndex]}")
+                            .setPositiveButton("OK", null)
+                            .show()
+                    }
+                }
+            }
+            .show()
+    }
+
+    private fun setupControls() {
+        findViewById<ImageButton>(R.id.btnBack).setOnClickListener { finish() }
+
+        btnAudio.setOnClickListener { showAudioTrackDialog() }
+        btnSubtitle.setOnClickListener { showSubtitleDialog() }
+        btnDecoder.setOnClickListener { showDecoderDialog() }
+        btnMore.setOnClickListener { showMoreDialog() }
+
+        btnPlayPause.setOnClickListener {
+            player?.let { p ->
+                if (p.isPlaying) {
+                    p.pause()
+                    btnPlayPause.setImageResource(android.R.drawable.ic_media_play)
+                } else {
+                    p.play()
+                    btnPlayPause.setImageResource(android.R.drawable.ic_media_pause)
+                }
+            }
+        }
+
+        findViewById<ImageButton>(R.id.btnRewind).setOnClickListener {
+            player?.let { p -> p.seekTo((p.currentPosition - 10_000).coerceAtLeast(0)) }
+        }
+
+        findViewById<ImageButton>(R.id.btnForward).setOnClickListener {
+            player?.let { p -> p.seekTo((p.currentPosition + 10_000).coerceAtMost(p.duration.coerceAtLeast(0))) }
+        }
+
+        btnSpeed.setOnClickListener {
+            speedIndex = (speedIndex + 1) % speeds.size
+            val spd = speeds[speedIndex]
+            player?.setPlaybackSpeed(spd)
+            btnSpeed.text = "${spd}X"
+        }
+
+        findViewById<ImageButton>(R.id.btnResize).setOnClickListener {
+            resizeModeIndex = (resizeModeIndex + 1) % resizeModes.size
+            playerView.resizeMode = resizeModes[resizeModeIndex]
+            Toast.makeText(this, resizeLabels[resizeModeIndex], Toast.LENGTH_SHORT).show()
+        }
+
+        findViewById<ImageButton>(R.id.btnRotate).setOnClickListener {
+            requestedOrientation = if (requestedOrientation == ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE) {
+                ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+            } else {
+                ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+            }
+        }
+
+        findViewById<ImageButton>(R.id.btnLock).setOnClickListener {
+            isLocked = true
+            controlsOverlay.visibility = View.GONE
+            btnUnlock.visibility = View.VISIBLE
+        }
+
+        btnUnlock.setOnClickListener {
+            isLocked = false
+            btnUnlock.visibility = View.GONE
+            controlsOverlay.visibility = View.VISIBLE
+        }
+
+        findViewById<ImageButton>(R.id.btnPip).setOnClickListener {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                val params = PictureInPictureParams.Builder()
+                    .setAspectRatio(Rational(16, 9))
+                    .build()
+                enterPictureInPictureMode(params)
+            }
+        }
+
+        seekBar.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(sb: SeekBar?, progress: Int, fromUser: Boolean) {
+                if (fromUser) player?.seekTo(progress.toLong())
+            }
+            override fun onStartTrackingTouch(sb: SeekBar?) {}
+            override fun onStopTrackingTouch(sb: SeekBar?) {}
+        })
+    }
+
+    @SuppressLint("ClickableViewAccessibility")
+    private fun setupGestures() {
+        var initialVol = 0
+        var initialBright = 0.5f
+
+        gestureDetector = GestureDetector(this, object : GestureDetector.SimpleOnGestureListener() {
+            override fun onSingleTapConfirmed(e: MotionEvent): Boolean {
+                if (!isLocked) {
+                    controlsOverlay.visibility =
+                        if (controlsOverlay.visibility == View.VISIBLE) View.GONE else View.VISIBLE
+                }
+                return true
+            }
+
+            override fun onDoubleTap(e: MotionEvent): Boolean {
+                if (isLocked) return true
+                val width = playerView.width
+                player?.let { p ->
+                    val maxDur = p.duration.coerceAtLeast(0L)
+                    if (e.x < width / 2) {
+                        p.seekTo((p.currentPosition - 10_000).coerceAtLeast(0L))
+                        showGestureText("-10s")
+                    } else {
+                        p.seekTo((p.currentPosition + 10_000).coerceAtMost(maxDur))
+                        showGestureText("+10s")
+                    }
+                }
+                return true
+            }
+
+            override fun onDown(e: MotionEvent): Boolean {
+                initialVol = audioManager.getStreamVolume(AudioManager.STREAM_MUSIC)
+                val lp = window.attributes
+                initialBright = if (lp.screenBrightness < 0) 0.5f else lp.screenBrightness
+                return true
+            }
+
+            override fun onScroll(
+                e1: MotionEvent?,
+                e2: MotionEvent,
+                distanceX: Float,
+                distanceY: Float
+            ): Boolean {
+                if (isLocked || e1 == null) return false
+                val dx = e2.x - e1.x
+                val dy = e1.y - e2.y
+                val width = playerView.width.toFloat().coerceAtLeast(1f)
+                val height = playerView.height.toFloat().coerceAtLeast(1f)
+
+                if (abs(dx) > abs(dy)) {
+                    val deltaMs = (dx / width * 60_000).toLong()
+                    player?.let { p ->
+                        val maxDur = p.duration.coerceAtLeast(0L)
+                        val target = (p.currentPosition + deltaMs).coerceIn(0L, maxDur)
+                        p.seekTo(target)
+                        showGestureText(formatTime(target))
+                    }
+                } else {
+                    if (e1.x < width / 2) {
+                        val lp = window.attributes
+                        val newBright = (initialBright + (dy / height)).coerceIn(0.05f, 1.0f)
+                        lp.screenBrightness = newBright
+                        window.attributes = lp
+                        showGestureText("Brightness: ${(newBright * 100).toInt()}%")
+                    } else {
+                        val newVol = (initialVol + (dy / height * maxVolume).toInt()).coerceIn(0, maxVolume)
+                        audioManager.setStreamVolume(AudioManager.STREAM_MUSIC, newVol, 0)
+                        showGestureText("Volume: ${(newVol * 100 / maxVolume)}%")
+                    }
+                }
+                return true
+            }
+        })
+
+        playerView.setOnTouchListener { _, event ->
+            gestureDetector?.onTouchEvent(event)
+            if (event.action == MotionEvent.ACTION_UP || event.action == MotionEvent.ACTION_CANCEL) {
+                handler.postDelayed({ tvGesture.visibility = View.GONE }, 400)
+            }
+            true
+        }
+    }
+
+    private fun showGestureText(text: String) {
+        tvGesture.text = text
+        tvGesture.visibility = View.VISIBLE
+    }
+
+    private fun formatTime(ms: Long): String {
+        val totalSec = ms / 1000
+        val min = totalSec / 60
+        val sec = totalSec % 60
+        return "%02d:%02d".format(min, sec)
+    }
+
+    override fun onPause() {
+        super.onPause()
+        player?.let { p ->
+            getSharedPreferences("myplayer_prefs", Context.MODE_PRIVATE)
+                .edit()
+                .putLong(videoUriStr, p.currentPosition)
+                .apply()
+        }
+    }
+
+    override fun onDestroy() {
+        super.onDestroy()
+        handler.removeCallbacks(updateSeekRunnable)
+        player?.release()
+        player = null
+    }
+}
