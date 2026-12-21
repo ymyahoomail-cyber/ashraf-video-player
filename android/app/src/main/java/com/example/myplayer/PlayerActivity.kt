@@ -129,7 +129,7 @@ class PlayerActivity : AppCompatActivity() {
         }
 
         findViewById<ImageButton>(R.id.btnForward).setOnClickListener {
-            player?.let { p -> p.seekTo((p.currentPosition + 10_000).coerceAtMost(p.duration)) }
+            player?.let { p -> p.seekTo((p.currentPosition + 10_000).coerceAtMost(p.duration.coerceAtLeast(0))) }
         }
 
         btnSpeed.setOnClickListener {
@@ -168,3 +168,129 @@ class PlayerActivity : AppCompatActivity() {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 val params = PictureInPictureParams.Builder()
                     .setAspectRatio(Rational(16, 9))
+                    .build()
+                enterPictureInPictureMode(params)
+            }
+        }
+
+        seekBar.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(sb: SeekBar?, progress: Int, fromUser: Boolean) {
+                if (fromUser) player?.seekTo(progress.toLong())
+            }
+            override fun onStartTrackingTouch(sb: SeekBar?) {}
+            override fun onStopTrackingTouch(sb: SeekBar?) {}
+        })
+    }
+
+    @SuppressLint("ClickableViewAccessibility")
+    private fun setupGestures() {
+        var initialVol = 0
+        var initialBright = 0.5f
+
+        gestureDetector = GestureDetector(this, object : GestureDetector.SimpleOnGestureListener() {
+            override fun onSingleTapConfirmed(e: MotionEvent): Boolean {
+                if (!isLocked) {
+                    controlsOverlay.visibility =
+                        if (controlsOverlay.visibility == View.VISIBLE) View.GONE else View.VISIBLE
+                }
+                return true
+            }
+
+            override fun onDoubleTap(e: MotionEvent): Boolean {
+                if (isLocked) return true
+                val width = playerView.width
+                player?.let { p ->
+                    val maxDur = p.duration.coerceAtLeast(0L)
+                    if (e.x < width / 2) {
+                        p.seekTo((p.currentPosition - 10_000).coerceAtLeast(0L))
+                        showGestureText("-10s")
+                    } else {
+                        p.seekTo((p.currentPosition + 10_000).coerceAtMost(maxDur))
+                        showGestureText("+10s")
+                    }
+                }
+                return true
+            }
+
+            override fun onDown(e: MotionEvent): Boolean {
+                initialVol = audioManager.getStreamVolume(AudioManager.STREAM_MUSIC)
+                val lp = window.attributes
+                initialBright = if (lp.screenBrightness < 0) 0.5f else lp.screenBrightness
+                return true
+            }
+
+            override fun onScroll(
+                e1: MotionEvent?,
+                e2: MotionEvent,
+                distanceX: Float,
+                distanceY: Float
+            ): Boolean {
+                if (isLocked || e1 == null) return false
+                val dx = e2.x - e1.x
+                val dy = e1.y - e2.y
+                val width = playerView.width.toFloat().coerceAtLeast(1f)
+                val height = playerView.height.toFloat().coerceAtLeast(1f)
+
+                if (abs(dx) > abs(dy)) {
+                    val deltaMs = (dx / width * 60_000).toLong()
+                    player?.let { p ->
+                        val maxDur = p.duration.coerceAtLeast(0L)
+                        val target = (p.currentPosition + deltaMs).coerceIn(0L, maxDur)
+                        p.seekTo(target)
+                        showGestureText(formatTime(target))
+                    }
+                } else {
+                    if (e1.x < width / 2) {
+                        val lp = window.attributes
+                        val newBright = (initialBright + (dy / height)).coerceIn(0.05f, 1.0f)
+                        lp.screenBrightness = newBright
+                        window.attributes = lp
+                        showGestureText("Brightness: ${(newBright * 100).toInt()}%")
+                    } else {
+                        val newVol = (initialVol + (dy / height * maxVolume).toInt()).coerceIn(0, maxVolume)
+                        audioManager.setStreamVolume(AudioManager.STREAM_MUSIC, newVol, 0)
+                        showGestureText("Volume: ${(newVol * 100 / maxVolume)}%")
+                    }
+                }
+                return true
+            }
+        })
+
+        playerView.setOnTouchListener { _, event ->
+            gestureDetector?.onTouchEvent(event)
+            if (event.action == MotionEvent.ACTION_UP || event.action == MotionEvent.ACTION_CANCEL) {
+                handler.postDelayed({ tvGesture.visibility = View.GONE }, 400)
+            }
+            true
+        }
+    }
+
+    private fun showGestureText(text: String) {
+        tvGesture.text = text
+        tvGesture.visibility = View.VISIBLE
+    }
+
+    private fun formatTime(ms: Long): String {
+        val totalSec = ms / 1000
+        val min = totalSec / 60
+        val sec = totalSec % 60
+        return "%02d:%02d".format(min, sec)
+    }
+
+    override fun onPause() {
+        super.onPause()
+        player?.let { p ->
+            getSharedPreferences("myplayer_prefs", Context.MODE_PRIVATE)
+                .edit()
+                .putLong(videoUriStr, p.currentPosition)
+                .apply()
+        }
+    }
+
+    override fun onDestroy() {
+        super.onDestroy()
+        handler.removeCallbacks(updateSeekRunnable)
+        player?.release()
+        player = null
+    }
+}
