@@ -158,4 +158,26 @@
                     android:id="@+id/btnForward"
                     android:layout_width="44dp"
                     android:layout_height="44dp"
-                    android:
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:src="@android:drawable/ic_media_ff"
+                    android:tint="#FFFFFF" />
+
+                <ImageButton
+                    android:id="@+id/btnResize"
+                    android:layout_width="44dp"
+                    android:layout_height="44dp"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:src="@android:drawable/ic_menu_crop"
+                    android:tint="#FFFFFF" />
+
+                <ImageButton
+                    android:id="@+id/btnRotate"
+                    android:layout_width="44dp"
+                    android:layout_height="44dp"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:src="@android:drawable/ic_menu_rotate"
+                    android:tint="#FFFFFF" />
+            </LinearLayout>
+        </LinearLayout>
+    </RelativeLayout>
+</FrameLayout>
