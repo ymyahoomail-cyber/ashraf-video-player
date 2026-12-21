@@ -19,8 +19,12 @@ import android.widget.ImageButton
 import android.widget.RelativeLayout
 import android.widget.SeekBar
 import android.widget.TextView
+import android.widget.Toast
+import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
+import androidx.media3.common.C
 import androidx.media3.common.MediaItem
+import androidx.media3.common.TrackSelectionOverride
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
@@ -38,6 +42,7 @@ class PlayerActivity : AppCompatActivity() {
     private lateinit var tvDuration: TextView
     private lateinit var btnPlayPause: ImageButton
     private lateinit var btnSpeed: Button
+    private lateinit var btnAudio: Button
 
     private val handler = Handler(Looper.getMainLooper())
     private var isLocked = false
@@ -86,6 +91,7 @@ class PlayerActivity : AppCompatActivity() {
         tvDuration = findViewById(R.id.tvDuration)
         btnPlayPause = findViewById(R.id.btnPlayPause)
         btnSpeed = findViewById(R.id.btnSpeed)
+        btnAudio = findViewById(R.id.btnAudio)
 
         videoUriStr = intent.getStringExtra("VIDEO_URI") ?: return finish()
         findViewById<TextView>(R.id.tvTitle).text = intent.getStringExtra("VIDEO_TITLE") ?: "Video"
@@ -109,8 +115,49 @@ class PlayerActivity : AppCompatActivity() {
         handler.post(updateSeekRunnable)
     }
 
+    private fun showAudioTrackDialog() {
+        val p = player ?: return
+        val audioGroups = p.currentTracks.groups.filter { it.type == C.TRACK_TYPE_AUDIO }
+        if (audioGroups.isEmpty()) {
+            Toast.makeText(this, "No audio tracks found", Toast.LENGTH_SHORT).show()
+            return
+        }
+
+        val labels = mutableListOf<String>()
+        val overrides = mutableListOf<TrackSelectionOverride>()
+        var checkedIndex = 0
+
+        audioGroups.forEach { group ->
+            for (i in 0 until group.length) {
+                val format = group.getTrackFormat(i)
+                val lang = format.language?.uppercase() ?: "TRACK"
+                val label = format.label ?: "Audio ${labels.size + 1}"
+                labels.add("$label ($lang)")
+                overrides.add(TrackSelectionOverride(group.mediaTrackGroup, listOf(i)))
+                if (group.isTrackSelected(i)) {
+                    checkedIndex = labels.size - 1
+                }
+            }
+        }
+
+        AlertDialog.Builder(this)
+            .setTitle("Audio Track")
+            .setSingleChoiceItems(labels.toTypedArray(), checkedIndex) { dialog, which ->
+                p.trackSelectionParameters = p.trackSelectionParameters
+                    .buildUpon()
+                    .setOverrideForType(overrides[which])
+                    .build()
+                Toast.makeText(this, "Selected: ${labels[which]}", Toast.LENGTH_SHORT).show()
+                dialog.dismiss()
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
+
     private fun setupControls() {
         findViewById<ImageButton>(R.id.btnBack).setOnClickListener { finish() }
+
+        btnAudio.setOnClickListener { showAudioTrackDialog() }
 
         btnPlayPause.setOnClickListener {
             player?.let { p ->
@@ -136,7 +183,7 @@ class PlayerActivity : AppCompatActivity() {
             speedIndex = (speedIndex + 1) % speeds.size
             val spd = speeds[speedIndex]
             player?.setPlaybackSpeed(spd)
-            btnSpeed.text = "${spd}x"
+            btnSpeed.text = "${spd}X"
         }
 
         findViewById<ImageButton>(R.id.btnResize).setOnClickListener {
