@@ -1,21 +1,21 @@
 package com.example.myplayer
 
 import android.Manifest
-import android.content.ContentUris
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
-import android.net.Uri
 import android.os.Build
 import android.os.Bundle
-import android.provider.MediaStore
+import android.text.Editable
 import android.text.TextUtils
+import android.text.TextWatcher
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.view.animation.AlphaAnimation
+import android.widget.EditText
 import android.widget.ImageButton
 import android.widget.ImageView
 import android.widget.LinearLayout
@@ -26,22 +26,24 @@ import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
-
-data class LocalVideo(val title: String, val folder: String, val uri: Uri, val duration: Long)
-data class VideoFolder(val name: String, val videos: List<LocalVideo>)
+import com.example.myplayer.core.MediaFolderModel
+import com.example.myplayer.core.MediaItemModel
+import com.example.myplayer.core.MediaScanner
 
 class MainActivity : AppCompatActivity() {
 
     private lateinit var recycler: RecyclerView
+    private lateinit var recentRecycler: RecyclerView
     private lateinit var tvHeaderTitle: TextView
-    private lateinit var tvCount: TextView
     private lateinit var btnBackFolder: ImageButton
+    private lateinit var btnSearch: ImageButton
+    private lateinit var btnRefresh: ImageButton
+    private lateinit var etSearch: EditText
 
-    private val allVideos = mutableListOf<LocalVideo>()
-    private val folders = mutableListOf<VideoFolder>()
-    private var currentFolder: VideoFolder? = null
-
-    private val validExtensions = setOf("mp4", "mkv", "avi", "mov", "webm", "3gp", "m4v", "flv", "wmv")
+    private var allVideos = listOf<MediaItemModel>()
+    private var allFolders = listOf<MediaFolderModel>()
+    private var currentFolder: MediaFolderModel? = null
+    private var currentQuery = ""
 
     private val permissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
@@ -54,19 +56,47 @@ class MainActivity : AppCompatActivity() {
         setContentView(R.layout.activity_main)
 
         recycler = findViewById(R.id.videoRecycler)
+        recentRecycler = findViewById(R.id.recentRecycler)
         tvHeaderTitle = findViewById(R.id.tvHeaderTitle)
-        tvCount = findViewById(R.id.tvCount)
         btnBackFolder = findViewById(R.id.btnBackFolder)
+        btnSearch = findViewById(R.id.btnSearch)
+        btnRefresh = findViewById(R.id.btnRefresh)
+        etSearch = findViewById(R.id.etSearch)
+
         recycler.layoutManager = LinearLayoutManager(this)
+        recentRecycler.layoutManager = LinearLayoutManager(this, LinearLayoutManager.HORIZONTAL, false)
 
         btnBackFolder.setOnClickListener { showFolders() }
+        btnRefresh.setOnClickListener { loadVideos() }
+
+        btnSearch.setOnClickListener {
+            if (etSearch.visibility == View.VISIBLE) {
+                etSearch.setText("")
+                etSearch.visibility = View.GONE
+            } else {
+                etSearch.visibility = View.VISIBLE
+                etSearch.requestFocus()
+            }
+        }
+
+        etSearch.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
+                currentQuery = s?.toString()?.trim()?.lowercase() ?: ""
+                renderCurrentView()
+            }
+            override fun afterTextChanged(s: Editable?) {}
+        })
 
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
-                if (currentFolder != null) {
-                    showFolders()
-                } else {
-                    finish()
+                when {
+                    etSearch.visibility == View.VISIBLE -> {
+                        etSearch.setText("")
+                        etSearch.visibility = View.GONE
+                    }
+                    currentFolder != null -> showFolders()
+                    else -> finish()
                 }
             }
         })
@@ -85,34 +115,225 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun loadVideos() {
-        allVideos.clear()
-        val projection = arrayOf(
-            MediaStore.Video.Media._ID,
-            MediaStore.Video.Media.DISPLAY_NAME,
-            MediaStore.Video.Media.BUCKET_DISPLAY_NAME,
-            MediaStore.Video.Media.DURATION
-        )
+        allVideos = MediaScanner.scanVideos(this)
+        allFolders = MediaScanner.groupByFolder(allVideos)
+        recentRecycler.adapter = RecentAdapter(allVideos.take(10)) { openPlayer(it) }
+        renderCurrentView()
+    }
 
-        contentResolver.query(
-            MediaStore.Video.Media.EXTERNAL_CONTENT_URI,
-            projection,
-            null,
-            null,
-            "${MediaStore.Video.Media.DATE_ADDED} DESC"
-        )?.use { cursor ->
-            val idCol = cursor.getColumnIndexOrThrow(MediaStore.Video.Media._ID)
-            val nameCol = cursor.getColumnIndexOrThrow(MediaStore.Video.Media.DISPLAY_NAME)
-            val folderCol = cursor.getColumnIndexOrThrow(MediaStore.Video.Media.BUCKET_DISPLAY_NAME)
-            val durCol = cursor.getColumnIndexOrThrow(MediaStore.Video.Media.DURATION)
+    private fun renderCurrentView() {
+        val folder = currentFolder
+        if (folder == null) showFolders() else showVideos(folder)
+    }
 
-            while (cursor.moveToNext()) {
-                val name = cursor.getString(nameCol) ?: continue
-                val ext = name.substringAfterLast('.', "").lowercase()
-                val dur = cursor.getLong(durCol)
+    private fun showFolders() {
+        currentFolder = null
+        tvHeaderTitle.text = "Folders"
+        btnBackFolder.visibility = View.GONE
+        recentRecycler.visibility = if (allVideos.isNotEmpty() && currentQuery.isEmpty()) View.VISIBLE else View.GONE
 
-                if (ext !in validExtensions || dur <= 0L) continue
+        val filtered = if (currentQuery.isEmpty()) allFolders else {
+            allFolders.filter { it.name.lowercase().contains(currentQuery) }
+        }
+        recycler.adapter = FolderAdapter(filtered) { folder ->
+            showVideos(folder)
+        }
+        animateList()
+    }
 
-                val id = cursor.getLong(idCol)
-                val uri = ContentUris.withAppendedId(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, id)
-                val folderName = cursor.getString(folderCol) ?: "Internal"
-                allVideos.add(LocalVideo(name, folderName, uri
+    private fun showVideos(folder: MediaFolderModel) {
+        currentFolder = folder
+        tvHeaderTitle.text = folder.name
+        btnBackFolder.visibility = View.VISIBLE
+        recentRecycler.visibility = View.GONE
+
+        val videosInFolder = allVideos.filter {
+            (it.folderPath.ifEmpty { it.folderName }) == folder.path
+        }
+        val filtered = if (currentQuery.isEmpty()) videosInFolder else {
+            videosInFolder.filter { it.title.lowercase().contains(currentQuery) }
+        }
+        recycler.adapter = VideoAdapter(filtered) { openPlayer(it) }
+        animateList()
+    }
+
+    private fun openPlayer(video: MediaItemModel) {
+        val intent = Intent(this, PlayerActivity::class.java).apply {
+            putExtra("VIDEO_URI", video.uri.toString())
+            putExtra("VIDEO_TITLE", video.title)
+        }
+        startActivity(intent)
+    }
+
+    private fun animateList() {
+        val anim = AlphaAnimation(0f, 1f).apply { duration = 180 }
+        recycler.startAnimation(anim)
+    }
+
+    class RecentAdapter(
+        private val items: List<MediaItemModel>,
+        private val onClick: (MediaItemModel) -> Unit
+    ) : RecyclerView.Adapter<RecentAdapter.VH>() {
+
+        class VH(val root: LinearLayout, val title: TextView, val dur: TextView) : RecyclerView.ViewHolder(root)
+
+        override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): VH {
+            val ctx = parent.context
+            val root = LinearLayout(ctx).apply {
+                orientation = LinearLayout.VERTICAL
+                background = GradientDrawable().apply {
+                    setColor(Color.parseColor("#181818"))
+                    cornerRadius = 18f
+                }
+                setPadding(20, 20, 20, 20)
+                layoutParams = RecyclerView.LayoutParams(340, 170).apply { marginEnd = 16 }
+            }
+            val title = TextView(ctx).apply {
+                setTextColor(Color.WHITE)
+                textSize = 12f
+                maxLines = 2
+                ellipsize = TextUtils.TruncateAt.END
+                layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f)
+            }
+            val dur = TextView(ctx).apply {
+                setTextColor(Color.parseColor("#60A5FA"))
+                textSize = 11f
+                typeface = Typeface.DEFAULT_BOLD
+            }
+            root.addView(title)
+            root.addView(dur)
+            return VH(root, title, dur)
+        }
+
+        override fun onBindViewHolder(holder: VH, position: Int) {
+            val item = items[position]
+            holder.title.text = item.title
+            holder.dur.text = formatDuration(item.durationMs)
+            holder.root.setOnClickListener { onClick(item) }
+        }
+
+        override fun getItemCount() = items.size
+    }
+
+    class FolderAdapter(
+        private val items: List<MediaFolderModel>,
+        private val onClick: (MediaFolderModel) -> Unit
+    ) : RecyclerView.Adapter<FolderAdapter.VH>() {
+
+        class VH(val row: LinearLayout, val title: TextView, val sub: TextView) : RecyclerView.ViewHolder(row)
+
+        override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): VH {
+            val ctx = parent.context
+            val row = LinearLayout(ctx).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(16, 22, 16, 22)
+                layoutParams = RecyclerView.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT
+                )
+            }
+            val icon = ImageView(ctx).apply {
+                setImageResource(android.R.drawable.ic_menu_gallery)
+                setColorFilter(Color.parseColor("#5F6368"))
+                layoutParams = LinearLayout.LayoutParams(104, 88).apply { marginEnd = 28 }
+            }
+            val col = LinearLayout(ctx).apply {
+                orientation = LinearLayout.VERTICAL
+                layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+            }
+            val title = TextView(ctx).apply {
+                setTextColor(Color.WHITE)
+                textSize = 15f
+                maxLines = 2
+                ellipsize = TextUtils.TruncateAt.END
+            }
+            val sub = TextView(ctx).apply {
+                setTextColor(Color.parseColor("#9AA0A6"))
+                textSize = 12f
+            }
+            col.addView(title)
+            col.addView(sub)
+            row.addView(icon)
+            row.addView(col)
+            return VH(row, title, sub)
+        }
+
+        override fun onBindViewHolder(holder: VH, position: Int) {
+            val folder = items[position]
+            holder.title.text = folder.name
+            holder.sub.text = "${folder.itemCount} video${if (folder.itemCount == 1) "" else "s"}"
+            holder.row.setOnClickListener { onClick(folder) }
+        }
+
+        override fun getItemCount() = items.size
+    }
+
+    class VideoAdapter(
+        private val items: List<MediaItemModel>,
+        private val onClick: (MediaItemModel) -> Unit
+    ) : RecyclerView.Adapter<VideoAdapter.VH>() {
+
+        class VH(val row: LinearLayout, val title: TextView, val sub: TextView) : RecyclerView.ViewHolder(row)
+
+        override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): VH {
+            val ctx = parent.context
+            val row = LinearLayout(ctx).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setPadding(12, 20, 12, 20)
+                layoutParams = RecyclerView.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT
+                )
+            }
+            val icon = ImageView(ctx).apply {
+                setImageResource(android.R.drawable.ic_media_play)
+                setColorFilter(Color.parseColor("#FFFFFF"))
+                background = GradientDrawable().apply {
+                    setColor(Color.parseColor("#1F1F1F"))
+                    cornerRadius = 14f
+                }
+                setPadding(24, 24, 24, 24)
+                layoutParams = LinearLayout.LayoutParams(120, 84).apply { marginEnd = 24 }
+            }
+            val col = LinearLayout(ctx).apply {
+                orientation = LinearLayout.VERTICAL
+                layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+            }
+            val title = TextView(ctx).apply {
+                setTextColor(Color.WHITE)
+                textSize = 14f
+                maxLines = 2
+                ellipsize = TextUtils.TruncateAt.END
+            }
+            val sub = TextView(ctx).apply {
+                setTextColor(Color.parseColor("#9AA0A6"))
+                textSize = 12f
+            }
+            col.addView(title)
+            col.addView(sub)
+            row.addView(icon)
+            row.addView(col)
+            return VH(row, title, sub)
+        }
+
+        override fun onBindViewHolder(holder: VH, position: Int) {
+            val item = items[position]
+            holder.title.text = item.title
+            val sizeMb = item.sizeBytes / (1024 * 1024)
+            holder.sub.text = "${formatDuration(item.durationMs)} • ${item.width}x${item.height} • ${sizeMb} MB"
+            holder.row.setOnClickListener { onClick(item) }
+        }
+
+        override fun getItemCount() = items.size
+    }
+}
+
+private fun formatDuration(ms: Long): String {
+    val totalSec = ms / 1000
+    val hrs = totalSec / 3600
+    val min = (totalSec % 3600) / 60
+    val sec = totalSec % 60
+    return if (hrs > 0) "%d:%02d:%02d".format(hrs, min, sec) else "%02d:%02d".format(min, sec)
+}
