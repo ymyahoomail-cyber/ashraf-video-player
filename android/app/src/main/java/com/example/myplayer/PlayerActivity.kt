@@ -328,3 +328,50 @@ class PlayerActivity : AppCompatActivity() {
         }
 
         seekBar.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(sb: SeekBar?, progress: Int, fromUser: Boolean) {
+                if (fromUser) player?.seekTo(progress.toLong())
+            }
+            override fun onStartTrackingTouch(sb: SeekBar?) {}
+            override fun onStopTrackingTouch(sb: SeekBar?) {}
+        })
+    }
+
+    @SuppressLint("ClickableViewAccessibility")
+    private fun setupGestures() {
+        var initialVol = 0
+        var initialBright = 0.5f
+
+        gestureDetector = GestureDetector(this, object : GestureDetector.SimpleOnGestureListener() {
+            override fun onSingleTapConfirmed(e: MotionEvent): Boolean {
+                if (!isLocked) {
+                    controlsOverlay.visibility =
+                        if (controlsOverlay.visibility == View.VISIBLE) View.GONE else View.VISIBLE
+                }
+                return true
+            }
+
+            override fun onDoubleTap(e: MotionEvent): Boolean {
+                if (isLocked) return true
+                val width = playerView.width
+                player?.let { p ->
+                    val maxDur = p.duration.coerceAtLeast(0L)
+                    if (e.x < width / 2) {
+                        p.seekTo((p.currentPosition - 10_000).coerceAtLeast(0L))
+                        showGestureText("-10s")
+                    } else {
+                        p.seekTo((p.currentPosition + 10_000).coerceAtMost(maxDur))
+                        showGestureText("+10s")
+                    }
+                }
+                return true
+            }
+
+            override fun onDown(e: MotionEvent): Boolean {
+                initialVol = audioManager.getStreamVolume(AudioManager.STREAM_MUSIC)
+                val lp = window.attributes
+                initialBright = if (lp.screenBrightness < 0) 0.5f else lp.screenBrightness
+                return true
+            }
+
+            override fun onScroll(
+                e
