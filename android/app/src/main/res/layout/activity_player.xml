@@ -41,7 +41,7 @@
         android:layout_width="match_parent"
         android:layout_height="match_parent">
 
-        <!-- TOP BAR (Exact MX Style) -->
+        <!-- TOP BAR -->
         <LinearLayout
             android:id="@+id/topBar"
             android:layout_width="match_parent"
@@ -81,7 +81,7 @@
 
                 <Button
                     android:id="@+id/btnAudio"
-                    android:layout_width="40dp"
+                    android:layout_width="38dp"
                     android:layout_height="40dp"
                     android:background="?attr/selectableItemBackgroundBorderless"
                     android:padding="0dp"
@@ -89,17 +89,42 @@
                     android:textColor="#FFFFFF"
                     android:textSize="22sp" />
 
-                <TextView
+                <Button
+                    android:id="@+id/btnSubtitle"
+                    android:layout_width="40dp"
+                    android:layout_height="40dp"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:padding="0dp"
+                    android:text="CC"
+                    android:textColor="#FFFFFF"
+                    android:textSize="12sp"
+                    android:textStyle="bold" />
+
+                <Button
+                    android:id="@+id/btnDecoder"
                     android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:paddingHorizontal="8dp"
+                    android:layout_height="40dp"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:minWidth="40dp"
+                    android:paddingHorizontal="6dp"
                     android:text="HW"
                     android:textColor="#FFFFFF"
                     android:textSize="13sp"
                     android:textStyle="bold" />
+
+                <Button
+                    android:id="@+id/btnMore"
+                    android:layout_width="36dp"
+                    android:layout_height="40dp"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:padding="0dp"
+                    android:text="⋮"
+                    android:textColor="#FFFFFF"
+                    android:textSize="20sp"
+                    android:textStyle="bold" />
             </LinearLayout>
 
-            <!-- SECOND MINI BAR (MX Quick Icons) -->
+            <!-- SECOND MINI BAR -->
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="38dp"
@@ -139,7 +164,7 @@
             </LinearLayout>
         </LinearLayout>
 
-        <!-- BOTTOM BAR (Exact MX Style) -->
+        <!-- BOTTOM BAR -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
