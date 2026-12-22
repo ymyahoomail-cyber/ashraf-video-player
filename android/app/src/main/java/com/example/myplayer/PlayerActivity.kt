@@ -17,6 +17,7 @@ import android.view.ScaleGestureDetector
 import android.view.View
 import android.widget.Button
 import android.widget.ImageButton
+import android.widget.LinearLayout
 import android.widget.RelativeLayout
 import android.widget.SeekBar
 import android.widget.TextView
@@ -46,11 +47,19 @@ class PlayerActivity : AppCompatActivity() {
     private lateinit var tvDuration: TextView
     private lateinit var btnPlayPause: ImageButton
     private lateinit var btnSpeed: Button
-    private lateinit var btnBgPlay: Button
+    private lateinit var btnBgPlay: ImageButton
     private lateinit var btnAudio: Button
     private lateinit var btnSubtitle: Button
     private lateinit var btnDecoder: Button
     private lateinit var btnMore: Button
+
+    // Side vertical animated bars
+    private lateinit var brightnessBarContainer: LinearLayout
+    private lateinit var tvBrightnessPercent: TextView
+    private lateinit var brightnessFill: View
+    private lateinit var volumeBarContainer: LinearLayout
+    private lateinit var tvVolumePercent: TextView
+    private lateinit var volumeFill: View
 
     private val handler = Handler(Looper.getMainLooper())
     private var isLocked = false
@@ -75,6 +84,12 @@ class PlayerActivity : AppCompatActivity() {
     private var gestureDetector: GestureDetector? = null
     private var scaleGestureDetector: ScaleGestureDetector? = null
     private var scaleFactor = 1.0f
+
+    private val hideBarsRunnable = Runnable {
+        tvGesture.visibility = View.GONE
+        brightnessBarContainer.visibility = View.GONE
+        volumeBarContainer.visibility = View.GONE
+    }
 
     private val updateSeekRunnable = object : Runnable {
         override fun run() {
@@ -118,6 +133,13 @@ class PlayerActivity : AppCompatActivity() {
         btnSubtitle = findViewById(R.id.btnSubtitle)
         btnDecoder = findViewById(R.id.btnDecoder)
         btnMore = findViewById(R.id.btnMore)
+
+        brightnessBarContainer = findViewById(R.id.brightnessBarContainer)
+        tvBrightnessPercent = findViewById(R.id.tvBrightnessPercent)
+        brightnessFill = findViewById(R.id.brightnessFill)
+        volumeBarContainer = findViewById(R.id.volumeBarContainer)
+        tvVolumePercent = findViewById(R.id.tvVolumePercent)
+        volumeFill = findViewById(R.id.volumeFill)
 
         videoUriStr = intent.getStringExtra("VIDEO_URI") ?: return finish()
         videoTitleStr = intent.getStringExtra("VIDEO_TITLE") ?: "Video"
@@ -252,7 +274,7 @@ class PlayerActivity : AppCompatActivity() {
                         playerView.scaleX = 1.0f
                         playerView.scaleY = 1.0f
                         showGestureText("Zoom: 100%")
-                        handler.postDelayed({ tvGesture.visibility = View.GONE }, 600)
+                        handler.postDelayed(hideBarsRunnable, 600)
                     }
                     1 -> {
                         resizeModeIndex = (resizeModeIndex + 1) % resizeModes.size
@@ -444,16 +466,32 @@ class PlayerActivity : AppCompatActivity() {
                         showGestureText(formatTime(target))
                     }
                 } else {
+                    val maxBarHeightPx = (150 * resources.displayMetrics.density)
                     if (e1.x < width / 2) {
                         val lp = window.attributes
                         val newBright = (initialBright + (dy / height)).coerceIn(0.05f, 1.0f)
                         lp.screenBrightness = newBright
                         window.attributes = lp
-                        showGestureText("Brightness: ${(newBright * 100).toInt()}%")
+                        val pct = (newBright * 100).toInt()
+                        tvBrightnessPercent.text = "$pct%"
+                        brightnessFill.layoutParams = brightnessFill.layoutParams.apply {
+                            this.height = (maxBarHeightPx * newBright).toInt().coerceAtLeast(4)
+                        }
+                        brightnessBarContainer.visibility = View.VISIBLE
+                        volumeBarContainer.visibility = View.GONE
+                        handler.removeCallbacks(hideBarsRunnable)
                     } else {
                         val newVol = (initialVol + (dy / height * maxVolume).toInt()).coerceIn(0, maxVolume)
                         audioManager.setStreamVolume(AudioManager.STREAM_MUSIC, newVol, 0)
-                        showGestureText("Volume: ${(newVol * 100 / maxVolume)}%")
+                        val frac = if (maxVolume > 0) newVol.toFloat() / maxVolume else 0f
+                        val pct = (frac * 100).toInt()
+                        tvVolumePercent.text = "$pct%"
+                        volumeFill.layoutParams = volumeFill.layoutParams.apply {
+                            this.height = (maxBarHeightPx * frac).toInt().coerceAtLeast(4)
+                        }
+                        volumeBarContainer.visibility = View.VISIBLE
+                        brightnessBarContainer.visibility = View.GONE
+                        handler.removeCallbacks(hideBarsRunnable)
                     }
                 }
                 return true
@@ -466,7 +504,8 @@ class PlayerActivity : AppCompatActivity() {
                 gestureDetector?.onTouchEvent(event)
             }
             if (event.action == MotionEvent.ACTION_UP || event.action == MotionEvent.ACTION_CANCEL) {
-                handler.postDelayed({ tvGesture.visibility = View.GONE }, 400)
+                handler.removeCallbacks(hideBarsRunnable)
+                handler.postDelayed(hideBarsRunnable, 550)
             }
             true
         }
@@ -475,6 +514,7 @@ class PlayerActivity : AppCompatActivity() {
     private fun showGestureText(text: String) {
         tvGesture.text = text
         tvGesture.visibility = View.VISIBLE
+        handler.removeCallbacks(hideBarsRunnable)
     }
 
     private fun formatTime(ms: Long): String {
@@ -500,6 +540,7 @@ class PlayerActivity : AppCompatActivity() {
     override fun onDestroy() {
         super.onDestroy()
         handler.removeCallbacks(updateSeekRunnable)
+        handler.removeCallbacks(hideBarsRunnable)
         player?.release()
         player = null
     }
