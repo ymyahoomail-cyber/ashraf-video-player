@@ -12,6 +12,7 @@
         android:layout_height="match_parent"
         app:use_controller="false" />
 
+    <!-- CENTER GESTURE TEXT (SEEK / ZOOM) -->
     <TextView
         android:id="@+id/tvGesture"
         android:layout_width="wrap_content"
@@ -24,6 +25,92 @@
         android:textSize="18sp"
         android:textStyle="bold"
         android:visibility="gone" />
+
+    <!-- SIDE BRIGHTNESS BAR (RIGHT SIDE) -->
+    <LinearLayout
+        android:id="@+id/brightnessBarContainer"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="end|center_vertical"
+        android:layout_marginEnd="28dp"
+        android:gravity="center_horizontal"
+        android:orientation="vertical"
+        android:visibility="gone">
+
+        <TextView
+            android:id="@+id/tvBrightnessPercent"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="6dp"
+            android:text="50%"
+            android:textColor="#FFFFFF"
+            android:textSize="13sp"
+            android:textStyle="bold" />
+
+        <FrameLayout
+            android:layout_width="6dp"
+            android:layout_height="150dp"
+            android:background="#66FFFFFF">
+
+            <View
+                android:id="@+id/brightnessFill"
+                android:layout_width="match_parent"
+                android:layout_height="75dp"
+                android:layout_gravity="bottom"
+                android:background="#4D94FF" />
+        </FrameLayout>
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:text="☀"
+            android:textColor="#FFFFFF"
+            android:textSize="18sp" />
+    </LinearLayout>
+
+    <!-- SIDE VOLUME BAR (LEFT SIDE) -->
+    <LinearLayout
+        android:id="@+id/volumeBarContainer"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="start|center_vertical"
+        android:layout_marginStart="28dp"
+        android:gravity="center_horizontal"
+        android:orientation="vertical"
+        android:visibility="gone">
+
+        <TextView
+            android:id="@+id/tvVolumePercent"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="6dp"
+            android:text="50%"
+            android:textColor="#FFFFFF"
+            android:textSize="13sp"
+            android:textStyle="bold" />
+
+        <FrameLayout
+            android:layout_width="6dp"
+            android:layout_height="150dp"
+            android:background="#66FFFFFF">
+
+            <View
+                android:id="@+id/volumeFill"
+                android:layout_width="match_parent"
+                android:layout_height="75dp"
+                android:layout_gravity="bottom"
+                android:background="#4D94FF" />
+        </FrameLayout>
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
+            android:text="🔊"
+            android:textColor="#FFFFFF"
+            android:textSize="16sp" />
+    </LinearLayout>
 
     <ImageButton
         android:id="@+id/btnUnlock"
@@ -148,16 +235,14 @@
                     android:textSize="13sp"
                     android:textStyle="bold" />
 
-                <Button
+                <ImageButton
                     android:id="@+id/btnBgPlay"
-                    android:layout_width="42dp"
+                    android:layout_width="40dp"
                     android:layout_height="36dp"
                     android:layout_marginStart="6dp"
                     android:background="?attr/selectableItemBackgroundBorderless"
-                    android:minWidth="0dp"
-                    android:padding="0dp"
-                    android:text="🎧"
-                    android:textSize="18sp" />
+                    android:src="@drawable/ic_headphone"
+                    app:tint="#FFFFFF" />
 
                 <ImageButton
                     android:id="@+id/btnRotate"
