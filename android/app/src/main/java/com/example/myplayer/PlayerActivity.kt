@@ -46,6 +46,7 @@ class PlayerActivity : AppCompatActivity() {
     private lateinit var tvDuration: TextView
     private lateinit var btnPlayPause: ImageButton
     private lateinit var btnSpeed: Button
+    private lateinit var btnBgPlay: Button
     private lateinit var btnAudio: Button
     private lateinit var btnSubtitle: Button
     private lateinit var btnDecoder: Button
@@ -53,6 +54,7 @@ class PlayerActivity : AppCompatActivity() {
 
     private val handler = Handler(Looper.getMainLooper())
     private var isLocked = false
+    private var isBgPlayEnabled = false
     private var resizeModeIndex = 0
     private val resizeModes = intArrayOf(
         AspectRatioFrameLayout.RESIZE_MODE_FIT,
@@ -111,6 +113,7 @@ class PlayerActivity : AppCompatActivity() {
         tvDuration = findViewById(R.id.tvDuration)
         btnPlayPause = findViewById(R.id.btnPlayPause)
         btnSpeed = findViewById(R.id.btnSpeed)
+        btnBgPlay = findViewById(R.id.btnBgPlay)
         btnAudio = findViewById(R.id.btnAudio)
         btnSubtitle = findViewById(R.id.btnSubtitle)
         btnDecoder = findViewById(R.id.btnDecoder)
@@ -239,7 +242,7 @@ class PlayerActivity : AppCompatActivity() {
     }
 
     private fun showMoreDialog() {
-        val options = arrayOf("Reset Zoom (100%)", "Aspect Ratio", "Playback Speed", "Video Information")
+        val options = arrayOf("Reset Zoom (100%)", "Aspect Ratio", "Playback Speed", "Start Over", "Video Information")
         AlertDialog.Builder(this)
             .setTitle("More Options")
             .setItems(options) { _, which ->
@@ -264,6 +267,10 @@ class PlayerActivity : AppCompatActivity() {
                         Toast.makeText(this, "Speed: ${spd}X", Toast.LENGTH_SHORT).show()
                     }
                     3 -> {
+                        player?.seekTo(0L)
+                        Toast.makeText(this, "Restarted", Toast.LENGTH_SHORT).show()
+                    }
+                    4 -> {
                         val dur = formatTime(player?.duration?.coerceAtLeast(0L) ?: 0L)
                         AlertDialog.Builder(this)
                             .setTitle("Information")
@@ -283,6 +290,14 @@ class PlayerActivity : AppCompatActivity() {
         btnSubtitle.setOnClickListener { showSubtitleDialog() }
         btnDecoder.setOnClickListener { showDecoderDialog() }
         btnMore.setOnClickListener { showMoreDialog() }
+
+        btnBgPlay.setOnClickListener {
+            isBgPlayEnabled = !isBgPlayEnabled
+            btnBgPlay.alpha = if (isBgPlayEnabled) 1.0f else 0.5f
+            val msg = if (isBgPlayEnabled) "Background Audio Play: ON" else "Background Audio Play: OFF"
+            Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
+        }
+        btnBgPlay.alpha = 0.5f
 
         btnPlayPause.setOnClickListener {
             player?.let { p ->
@@ -476,6 +491,9 @@ class PlayerActivity : AppCompatActivity() {
                 .edit()
                 .putLong(videoUriStr, p.currentPosition)
                 .apply()
+            if (!isBgPlayEnabled) {
+                p.pause()
+            }
         }
     }
 
