@@ -38,7 +38,14 @@ object ThumbnailLoader {
             val retriever = MediaMetadataRetriever()
             try {
                 retriever.setDataSource(context, uri)
-                bmp = retriever.getFrameAtTime(5_000_000L, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
+                val durStr = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)
+                val durMs = durStr?.toLongOrNull() ?: 0L
+                val timeUs = when {
+                    durMs > 120_000L -> 60_000_000L
+                    durMs > 30_000L -> (durMs * 1000L) / 3
+                    else -> 2_000_000L
+                }
+                bmp = retriever.getFrameAtTime(timeUs, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
                     ?: retriever.getFrameAtTime(0L, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
             } catch (_: Exception) {
                 bmp = null
