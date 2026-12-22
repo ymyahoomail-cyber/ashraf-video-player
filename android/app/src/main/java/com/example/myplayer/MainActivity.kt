@@ -29,6 +29,7 @@ import androidx.recyclerview.widget.RecyclerView
 import com.example.myplayer.core.MediaFolderModel
 import com.example.myplayer.core.MediaItemModel
 import com.example.myplayer.core.MediaScanner
+import com.example.myplayer.core.ThumbnailLoader
 
 class MainActivity : AppCompatActivity() {
 
@@ -175,7 +176,12 @@ class MainActivity : AppCompatActivity() {
         private val onClick: (MediaItemModel) -> Unit
     ) : RecyclerView.Adapter<RecentAdapter.VH>() {
 
-        class VH(val root: LinearLayout, val title: TextView, val dur: TextView) : RecyclerView.ViewHolder(root)
+        class VH(
+            val root: LinearLayout,
+            val thumb: ImageView,
+            val title: TextView,
+            val dur: TextView
+        ) : RecyclerView.ViewHolder(root)
 
         override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): VH {
             val ctx = parent.context
@@ -185,30 +191,41 @@ class MainActivity : AppCompatActivity() {
                     setColor(Color.parseColor("#181818"))
                     cornerRadius = 18f
                 }
-                setPadding(20, 20, 20, 20)
-                layoutParams = RecyclerView.LayoutParams(340, 170).apply { marginEnd = 16 }
+                clipToOutline = true
+                layoutParams = RecyclerView.LayoutParams(340, 260).apply { marginEnd = 16 }
+            }
+            val thumb = ImageView(ctx).apply {
+                scaleType = ImageView.ScaleType.CENTER_CROP
+                setBackgroundColor(Color.parseColor("#242424"))
+                layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 160)
+            }
+            val info = LinearLayout(ctx).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(14, 10, 14, 10)
             }
             val title = TextView(ctx).apply {
                 setTextColor(Color.WHITE)
                 textSize = 12f
-                maxLines = 2
+                maxLines = 1
                 ellipsize = TextUtils.TruncateAt.END
-                layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f)
             }
             val dur = TextView(ctx).apply {
                 setTextColor(Color.parseColor("#60A5FA"))
                 textSize = 11f
                 typeface = Typeface.DEFAULT_BOLD
             }
-            root.addView(title)
-            root.addView(dur)
-            return VH(root, title, dur)
+            info.addView(title)
+            info.addView(dur)
+            root.addView(thumb)
+            root.addView(info)
+            return VH(root, thumb, title, dur)
         }
 
         override fun onBindViewHolder(holder: VH, position: Int) {
             val item = items[position]
             holder.title.text = item.title
             holder.dur.text = formatDuration(item.durationMs)
+            ThumbnailLoader.load(holder.itemView.context, item.uri, holder.thumb)
             holder.root.setOnClickListener { onClick(item) }
         }
 
@@ -227,16 +244,15 @@ class MainActivity : AppCompatActivity() {
             val row = LinearLayout(ctx).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
-                setPadding(16, 22, 16, 22)
+                setPadding(16, 20, 16, 20)
                 layoutParams = RecyclerView.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT,
                     ViewGroup.LayoutParams.WRAP_CONTENT
                 )
             }
             val icon = ImageView(ctx).apply {
-                setImageResource(android.R.drawable.ic_menu_gallery)
-                setColorFilter(Color.parseColor("#5F6368"))
-                layoutParams = LinearLayout.LayoutParams(104, 88).apply { marginEnd = 28 }
+                setImageResource(R.drawable.ic_folder)
+                layoutParams = LinearLayout.LayoutParams(112, 96).apply { marginEnd = 28 }
             }
             val col = LinearLayout(ctx).apply {
                 orientation = LinearLayout.VERTICAL
@@ -274,28 +290,32 @@ class MainActivity : AppCompatActivity() {
         private val onClick: (MediaItemModel) -> Unit
     ) : RecyclerView.Adapter<VideoAdapter.VH>() {
 
-        class VH(val row: LinearLayout, val title: TextView, val sub: TextView) : RecyclerView.ViewHolder(row)
+        class VH(
+            val row: LinearLayout,
+            val thumb: ImageView,
+            val title: TextView,
+            val sub: TextView
+        ) : RecyclerView.ViewHolder(row)
 
         override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): VH {
             val ctx = parent.context
             val row = LinearLayout(ctx).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
-                setPadding(12, 20, 12, 20)
+                setPadding(12, 16, 12, 16)
                 layoutParams = RecyclerView.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT,
                     ViewGroup.LayoutParams.WRAP_CONTENT
                 )
             }
-            val icon = ImageView(ctx).apply {
-                setImageResource(android.R.drawable.ic_media_play)
-                setColorFilter(Color.parseColor("#FFFFFF"))
+            val thumb = ImageView(ctx).apply {
+                scaleType = ImageView.ScaleType.CENTER_CROP
                 background = GradientDrawable().apply {
                     setColor(Color.parseColor("#1F1F1F"))
                     cornerRadius = 14f
                 }
-                setPadding(24, 24, 24, 24)
-                layoutParams = LinearLayout.LayoutParams(120, 84).apply { marginEnd = 24 }
+                clipToOutline = true
+                layoutParams = LinearLayout.LayoutParams(160, 100).apply { marginEnd = 24 }
             }
             val col = LinearLayout(ctx).apply {
                 orientation = LinearLayout.VERTICAL
@@ -313,9 +333,9 @@ class MainActivity : AppCompatActivity() {
             }
             col.addView(title)
             col.addView(sub)
-            row.addView(icon)
+            row.addView(thumb)
             row.addView(col)
-            return VH(row, title, sub)
+            return VH(row, thumb, title, sub)
         }
 
         override fun onBindViewHolder(holder: VH, position: Int) {
@@ -323,6 +343,7 @@ class MainActivity : AppCompatActivity() {
             holder.title.text = item.title
             val sizeMb = item.sizeBytes / (1024 * 1024)
             holder.sub.text = "${formatDuration(item.durationMs)} • ${item.width}x${item.height} • ${sizeMb} MB"
+            ThumbnailLoader.load(holder.itemView.context, item.uri, holder.thumb)
             holder.row.setOnClickListener { onClick(item) }
         }
 
