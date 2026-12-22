@@ -148,11 +148,22 @@
                     android:textSize="13sp"
                     android:textStyle="bold" />
 
+                <Button
+                    android:id="@+id/btnBgPlay"
+                    android:layout_width="42dp"
+                    android:layout_height="36dp"
+                    android:layout_marginStart="6dp"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:minWidth="0dp"
+                    android:padding="0dp"
+                    android:text="🎧"
+                    android:textSize="18sp" />
+
                 <ImageButton
                     android:id="@+id/btnRotate"
                     android:layout_width="40dp"
                     android:layout_height="36dp"
-                    android:layout_marginStart="8dp"
+                    android:layout_marginStart="6dp"
                     android:background="?attr/selectableItemBackgroundBorderless"
                     android:src="@android:drawable/ic_menu_rotate"
                     app:tint="#FFFFFF" />
@@ -161,7 +172,7 @@
                     android:id="@+id/btnPip"
                     android:layout_width="40dp"
                     android:layout_height="36dp"
-                    android:layout_marginStart="8dp"
+                    android:layout_marginStart="6dp"
                     android:background="?attr/selectableItemBackgroundBorderless"
                     android:src="@android:drawable/ic_menu_view"
                     app:tint="#FFFFFF" />
