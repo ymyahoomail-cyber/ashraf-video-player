@@ -2,6 +2,7 @@ package com.example.myplayer.core
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.os.Build
 import android.os.Handler
@@ -32,21 +33,36 @@ object ThumbnailLoader {
         target.setImageResource(android.R.drawable.ic_media_play)
 
         executor.execute {
-            val bmp = try {
+            var bmp: Bitmap? = null
+            try {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                    context.contentResolver.loadThumbnail(uri, Size(320, 180), null)
-                } else {
-                    null
+                    bmp = context.contentResolver.loadThumbnail(uri, Size(320, 180), null)
                 }
             } catch (_: Exception) {
-                null
+                bmp = null
             }
 
-            if (bmp != null) {
-                cache.put(key, bmp)
+            if (bmp == null) {
+                val retriever = MediaMetadataRetriever()
+                try {
+                    retriever.setDataSource(context, uri)
+                    bmp = retriever.getFrameAtTime(1_000_000L, MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
+                } catch (_: Exception) {
+                    bmp = null
+                } finally {
+                    try {
+                        retriever.release()
+                    } catch (_: Exception) {
+                    }
+                }
+            }
+
+            val finalBmp = bmp
+            if (finalBmp != null) {
+                cache.put(key, finalBmp)
                 mainHandler.post {
                     if (target.tag == key) {
-                        target.setImageBitmap(bmp)
+                        target.setImageBitmap(finalBmp)
                     }
                 }
             }
