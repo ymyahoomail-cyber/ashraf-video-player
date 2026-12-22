@@ -13,6 +13,7 @@ import android.os.Looper
 import android.util.Rational
 import android.view.GestureDetector
 import android.view.MotionEvent
+import android.view.ScaleGestureDetector
 import android.view.View
 import android.widget.Button
 import android.widget.ImageButton
@@ -70,6 +71,8 @@ class PlayerActivity : AppCompatActivity() {
     private lateinit var audioManager: AudioManager
     private var maxVolume = 15
     private var gestureDetector: GestureDetector? = null
+    private var scaleGestureDetector: ScaleGestureDetector? = null
+    private var scaleFactor = 1.0f
 
     private val updateSeekRunnable = object : Runnable {
         override fun run() {
@@ -90,7 +93,6 @@ class PlayerActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_player)
 
-        // Fullscreen immersive mode so status bar doesn't overlap controls
         WindowCompat.setDecorFitsSystemWindows(window, false)
         WindowInsetsControllerCompat(window, window.decorView).apply {
             hide(WindowInsetsCompat.Type.systemBars())
@@ -237,24 +239,31 @@ class PlayerActivity : AppCompatActivity() {
     }
 
     private fun showMoreDialog() {
-        val options = arrayOf("Aspect Ratio", "Playback Speed", "Video Information")
+        val options = arrayOf("Reset Zoom (100%)", "Aspect Ratio", "Playback Speed", "Video Information")
         AlertDialog.Builder(this)
             .setTitle("More Options")
             .setItems(options) { _, which ->
                 when (which) {
                     0 -> {
+                        scaleFactor = 1.0f
+                        playerView.scaleX = 1.0f
+                        playerView.scaleY = 1.0f
+                        showGestureText("Zoom: 100%")
+                        handler.postDelayed({ tvGesture.visibility = View.GONE }, 600)
+                    }
+                    1 -> {
                         resizeModeIndex = (resizeModeIndex + 1) % resizeModes.size
                         playerView.resizeMode = resizeModes[resizeModeIndex]
                         Toast.makeText(this, resizeLabels[resizeModeIndex], Toast.LENGTH_SHORT).show()
                     }
-                    1 -> {
+                    2 -> {
                         speedIndex = (speedIndex + 1) % speeds.size
                         val spd = speeds[speedIndex]
                         player?.setPlaybackSpeed(spd)
                         btnSpeed.text = "${spd}X"
                         Toast.makeText(this, "Speed: ${spd}X", Toast.LENGTH_SHORT).show()
                     }
-                    2 -> {
+                    3 -> {
                         val dur = formatTime(player?.duration?.coerceAtLeast(0L) ?: 0L)
                         AlertDialog.Builder(this)
                             .setTitle("Information")
@@ -304,6 +313,9 @@ class PlayerActivity : AppCompatActivity() {
 
         findViewById<ImageButton>(R.id.btnResize).setOnClickListener {
             resizeModeIndex = (resizeModeIndex + 1) % resizeModes.size
+            scaleFactor = 1.0f
+            playerView.scaleX = 1.0f
+            playerView.scaleY = 1.0f
             playerView.resizeMode = resizeModes[resizeModeIndex]
             Toast.makeText(this, resizeLabels[resizeModeIndex], Toast.LENGTH_SHORT).show()
         }
@@ -351,6 +363,17 @@ class PlayerActivity : AppCompatActivity() {
         var initialVol = 0
         var initialBright = 0.5f
 
+        scaleGestureDetector = ScaleGestureDetector(this, object : ScaleGestureDetector.SimpleOnScaleGestureListener() {
+            override fun onScale(detector: ScaleGestureDetector): Boolean {
+                if (isLocked) return false
+                scaleFactor = (scaleFactor * detector.scaleFactor).coerceIn(0.5f, 3.0f)
+                playerView.scaleX = scaleFactor
+                playerView.scaleY = scaleFactor
+                showGestureText("Zoom: ${(scaleFactor * 100).toInt()}%")
+                return true
+            }
+        })
+
         gestureDetector = GestureDetector(this, object : GestureDetector.SimpleOnGestureListener() {
             override fun onSingleTapConfirmed(e: MotionEvent): Boolean {
                 if (!isLocked) {
@@ -389,7 +412,9 @@ class PlayerActivity : AppCompatActivity() {
                 distanceX: Float,
                 distanceY: Float
             ): Boolean {
-                if (isLocked || e1 == null) return false
+                if (isLocked || e1 == null || scaleGestureDetector?.isInProgress == true || e2.pointerCount > 1) {
+                    return false
+                }
                 val dx = e2.x - e1.x
                 val dy = e1.y - e2.y
                 val width = playerView.width.toFloat().coerceAtLeast(1f)
@@ -421,7 +446,10 @@ class PlayerActivity : AppCompatActivity() {
         })
 
         playerView.setOnTouchListener { _, event ->
-            gestureDetector?.onTouchEvent(event)
+            scaleGestureDetector?.onTouchEvent(event)
+            if (scaleGestureDetector?.isInProgress != true) {
+                gestureDetector?.onTouchEvent(event)
+            }
             if (event.action == MotionEvent.ACTION_UP || event.action == MotionEvent.ACTION_CANCEL) {
                 handler.postDelayed({ tvGesture.visibility = View.GONE }, 400)
             }
