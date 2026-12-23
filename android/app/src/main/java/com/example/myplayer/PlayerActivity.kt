@@ -32,6 +32,9 @@ import androidx.media3.common.C
 import androidx.media3.common.MediaItem
 import androidx.media3.common.TrackSelectionOverride
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.SeekParameters
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.extractor.DefaultExtractorsFactory
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
 import kotlin.math.abs
@@ -194,13 +197,20 @@ class PlayerActivity : AppCompatActivity() {
         val prefs = getSharedPreferences("myplayer_prefs", Context.MODE_PRIVATE)
         val savedPos = prefs.getLong(videoUriStr, 0L)
 
-        player = ExoPlayer.Builder(this).build().also { p ->
-            playerView.player = p
-            p.setMediaItem(MediaItem.fromUri(uri))
-            p.prepare()
-            if (savedPos > 0) p.seekTo(savedPos)
-            p.playWhenReady = true
-        }
+        val extractorsFactory = DefaultExtractorsFactory()
+            .setConstantBitrateSeekingEnabled(true)
+        val mediaSourceFactory = DefaultMediaSourceFactory(this, extractorsFactory)
+
+        player = ExoPlayer.Builder(this)
+            .setMediaSourceFactory(mediaSourceFactory)
+            .build().also { p ->
+                p.setSeekParameters(SeekParameters.CLOSEST_SYNC)
+                playerView.player = p
+                p.setMediaItem(MediaItem.fromUri(uri))
+                p.prepare()
+                if (savedPos > 0) p.seekTo(savedPos)
+                p.playWhenReady = true
+            }
         handler.post(updateSeekRunnable)
     }
 
