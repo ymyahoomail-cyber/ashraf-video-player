@@ -503,7 +503,7 @@ class PlayerActivity : AppCompatActivity() {
 
             override fun onDoubleTap(e: MotionEvent): Boolean {
                 if (isLocked) return true
-                val width = rootLayout.width.takeIf { it > 0 } ?: resources.displayMetrics.widthPixels
+                val width = resources.displayMetrics.widthPixels.toFloat()
                 player?.let { p ->
                     val maxDur = p.duration.coerceAtLeast(0L)
                     if (e.rawX < width / 2f) {
@@ -531,11 +531,10 @@ class PlayerActivity : AppCompatActivity() {
                 }
                 val dx = e2.rawX - e1.rawX
                 val dy = e1.rawY - e2.rawY
-                val width = (rootLayout.width.takeIf { it > 0 } ?: resources.displayMetrics.widthPixels).toFloat()
-                val height = (rootLayout.height.takeIf { it > 0 } ?: resources.displayMetrics.heightPixels).toFloat()
+                val width = resources.displayMetrics.widthPixels.toFloat().coerceAtLeast(1f)
+                val height = resources.displayMetrics.heightPixels.toFloat().coerceAtLeast(1f)
 
                 if (abs(dx) > abs(dy)) {
-                    // Horizontal drag: smooth seek across video
                     player?.let { p ->
                         val maxDur = p.duration.coerceAtLeast(0L)
                         if (maxDur > 0L) {
@@ -598,6 +597,7 @@ class PlayerActivity : AppCompatActivity() {
         }
 
         playerView.setOnTouchListener(touchListener)
+        controlsOverlay.setOnTouchListener(touchListener)
     }
 
     private fun showGestureText(text: String) {
