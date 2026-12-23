@@ -39,6 +39,7 @@ import kotlin.math.abs
 class PlayerActivity : AppCompatActivity() {
 
     private var player: ExoPlayer? = null
+    private lateinit var rootLayout: View
     private lateinit var playerView: PlayerView
     private lateinit var controlsOverlay: RelativeLayout
     private lateinit var btnUnlock: ImageButton
@@ -72,6 +73,7 @@ class PlayerActivity : AppCompatActivity() {
     private val handler = Handler(Looper.getMainLooper())
     private var isLocked = false
     private var isBgPlayEnabled = false
+    private var isUserSeeking = false
     private var resizeModeIndex = 0
     private val resizeModes = intArrayOf(
         AspectRatioFrameLayout.RESIZE_MODE_FIT,
@@ -93,6 +95,11 @@ class PlayerActivity : AppCompatActivity() {
     private var scaleGestureDetector: ScaleGestureDetector? = null
     private var scaleFactor = 1.0f
 
+    private var initialVol = 0
+    private var initialBright = 0.5f
+    private var initialPosMs = 0L
+    private var pendingSeekMs = -1L
+
     private val hideBarsRunnable = Runnable {
         tvGesture.visibility = View.GONE
         brightnessBarContainer.visibility = View.GONE
@@ -104,12 +111,14 @@ class PlayerActivity : AppCompatActivity() {
             player?.let { p ->
                 val pos = p.currentPosition
                 val dur = p.duration.coerceAtLeast(0L)
-                seekBar.max = dur.toInt()
-                seekBar.progress = pos.toInt()
-                tvCurrent.text = formatTime(pos)
+                if (!isUserSeeking && dur > 0) {
+                    seekBar.max = dur.toInt()
+                    seekBar.progress = pos.toInt()
+                    tvCurrent.text = formatTime(pos)
+                }
                 tvDuration.text = formatTime(dur)
             }
-            handler.postDelayed(this, 500)
+            handler.postDelayed(this, 400)
         }
     }
 
@@ -127,6 +136,7 @@ class PlayerActivity : AppCompatActivity() {
         audioManager = getSystemService(Context.AUDIO_SERVICE) as AudioManager
         maxVolume = audioManager.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
 
+        rootLayout = findViewById(R.id.rootLayout)
         playerView = findViewById(R.id.playerView)
         controlsOverlay = findViewById(R.id.controlsOverlay)
         btnUnlock = findViewById(R.id.btnUnlock)
@@ -371,11 +381,22 @@ class PlayerActivity : AppCompatActivity() {
         }
 
         findViewById<ImageButton>(R.id.btnRewind).setOnClickListener {
-            player?.let { p -> p.seekTo((p.currentPosition - 10_000).coerceAtLeast(0)) }
+            player?.let { p ->
+                val target = (p.currentPosition - 10_000L).coerceAtLeast(0L)
+                p.seekTo(target)
+                showGestureText("-10s")
+                handler.postDelayed(hideBarsRunnable, 550)
+            }
         }
 
         findViewById<ImageButton>(R.id.btnForward).setOnClickListener {
-            player?.let { p -> p.seekTo((p.currentPosition + 10_000).coerceAtMost(p.duration.coerceAtLeast(0))) }
+            player?.let { p ->
+                val maxDur = p.duration.coerceAtLeast(0L)
+                val target = (p.currentPosition + 10_000L).coerceAtMost(maxDur)
+                p.seekTo(target)
+                showGestureText("+10s")
+                handler.postDelayed(hideBarsRunnable, 550)
+            }
         }
 
         btnSpeed.setOnClickListener {
@@ -425,18 +446,29 @@ class PlayerActivity : AppCompatActivity() {
 
         seekBar.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
             override fun onProgressChanged(sb: SeekBar?, progress: Int, fromUser: Boolean) {
-                if (fromUser) player?.seekTo(progress.toLong())
+                if (fromUser) {
+                    tvCurrent.text = formatTime(progress.toLong())
+                    showGestureText(formatTime(progress.toLong()))
+                }
             }
-            override fun onStartTrackingTouch(sb: SeekBar?) {}
-            override fun onStopTrackingTouch(sb: SeekBar?) {}
+
+            override fun onStartTrackingTouch(sb: SeekBar?) {
+                isUserSeeking = true
+                handler.removeCallbacks(hideBarsRunnable)
+            }
+
+            override fun onStopTrackingTouch(sb: SeekBar?) {
+                isUserSeeking = false
+                sb?.let {
+                    player?.seekTo(it.progress.toLong())
+                }
+                handler.postDelayed(hideBarsRunnable, 550)
+            }
         })
     }
 
     @SuppressLint("ClickableViewAccessibility")
     private fun setupGestures() {
-        var initialVol = 0
-        var initialBright = 0.5f
-
         scaleGestureDetector = ScaleGestureDetector(this, object : ScaleGestureDetector.SimpleOnScaleGestureListener() {
             override fun onScale(detector: ScaleGestureDetector): Boolean {
                 if (isLocked) return false
@@ -449,6 +481,15 @@ class PlayerActivity : AppCompatActivity() {
         })
 
         gestureDetector = GestureDetector(this, object : GestureDetector.SimpleOnGestureListener() {
+            override fun onDown(e: MotionEvent): Boolean {
+                initialVol = audioManager.getStreamVolume(AudioManager.STREAM_MUSIC)
+                val lp = window.attributes
+                initialBright = if (lp.screenBrightness < 0) 0.5f else lp.screenBrightness
+                initialPosMs = player?.currentPosition ?: 0L
+                pendingSeekMs = -1L
+                return true
+            }
+
             override fun onSingleTapConfirmed(e: MotionEvent): Boolean {
                 if (equalizerPanel.visibility == View.VISIBLE) {
                     equalizerPanel.visibility = View.GONE
@@ -462,24 +503,20 @@ class PlayerActivity : AppCompatActivity() {
 
             override fun onDoubleTap(e: MotionEvent): Boolean {
                 if (isLocked) return true
-                val width = playerView.width
+                val width = rootLayout.width.takeIf { it > 0 } ?: resources.displayMetrics.widthPixels
                 player?.let { p ->
                     val maxDur = p.duration.coerceAtLeast(0L)
-                    if (e.x < width / 2) {
-                        p.seekTo((p.currentPosition - 10_000).coerceAtLeast(0L))
-                        showGestureText("-10s")
+                    if (e.rawX < width / 2f) {
+                        val target = (p.currentPosition - 10_000L).coerceAtLeast(0L)
+                        p.seekTo(target)
+                        showGestureText("-10s  (${formatTime(target)})")
                     } else {
-                        p.seekTo((p.currentPosition + 10_000).coerceAtMost(maxDur))
-                        showGestureText("+10s")
+                        val target = (p.currentPosition + 10_000L).coerceAtMost(maxDur)
+                        p.seekTo(target)
+                        showGestureText("+10s  (${formatTime(target)})")
                     }
+                    handler.postDelayed(hideBarsRunnable, 700)
                 }
-                return true
-            }
-
-            override fun onDown(e: MotionEvent): Boolean {
-                initialVol = audioManager.getStreamVolume(AudioManager.STREAM_MUSIC)
-                val lp = window.attributes
-                initialBright = if (lp.screenBrightness < 0) 0.5f else lp.screenBrightness
                 return true
             }
 
@@ -492,22 +529,28 @@ class PlayerActivity : AppCompatActivity() {
                 if (isLocked || e1 == null || scaleGestureDetector?.isInProgress == true || e2.pointerCount > 1) {
                     return false
                 }
-                val dx = e2.x - e1.x
-                val dy = e1.y - e2.y
-                val width = playerView.width.toFloat().coerceAtLeast(1f)
-                val height = playerView.height.toFloat().coerceAtLeast(1f)
+                val dx = e2.rawX - e1.rawX
+                val dy = e1.rawY - e2.rawY
+                val width = (rootLayout.width.takeIf { it > 0 } ?: resources.displayMetrics.widthPixels).toFloat()
+                val height = (rootLayout.height.takeIf { it > 0 } ?: resources.displayMetrics.heightPixels).toFloat()
 
                 if (abs(dx) > abs(dy)) {
-                    val deltaMs = (dx / width * 60_000).toLong()
+                    // Horizontal drag: smooth seek across video
                     player?.let { p ->
                         val maxDur = p.duration.coerceAtLeast(0L)
-                        val target = (p.currentPosition + deltaMs).coerceIn(0L, maxDur)
-                        p.seekTo(target)
-                        showGestureText(formatTime(target))
+                        if (maxDur > 0L) {
+                            val deltaMs = (dx / width * 120_000L).toLong()
+                            val target = (initialPosMs + deltaMs).coerceIn(0L, maxDur)
+                            pendingSeekMs = target
+                            tvCurrent.text = formatTime(target)
+                            seekBar.progress = target.toInt()
+                            val sign = if (deltaMs >= 0) "+" else ""
+                            showGestureText("${formatTime(target)}  ($sign${deltaMs / 1000}s)")
+                        }
                     }
                 } else {
                     val maxBarHeightPx = (150 * resources.displayMetrics.density)
-                    if (e1.x < width / 2) {
+                    if (e1.rawX < width / 2f) {
                         val lp = window.attributes
                         val newBright = (initialBright + (dy / height)).coerceIn(0.05f, 1.0f)
                         lp.screenBrightness = newBright
@@ -538,17 +581,23 @@ class PlayerActivity : AppCompatActivity() {
             }
         })
 
-        playerView.setOnTouchListener { _, event ->
+        val touchListener = View.OnTouchListener { _, event ->
             scaleGestureDetector?.onTouchEvent(event)
             if (scaleGestureDetector?.isInProgress != true) {
                 gestureDetector?.onTouchEvent(event)
             }
             if (event.action == MotionEvent.ACTION_UP || event.action == MotionEvent.ACTION_CANCEL) {
+                if (pendingSeekMs >= 0L) {
+                    player?.seekTo(pendingSeekMs)
+                    pendingSeekMs = -1L
+                }
                 handler.removeCallbacks(hideBarsRunnable)
-                handler.postDelayed(hideBarsRunnable, 550)
+                handler.postDelayed(hideBarsRunnable, 600)
             }
             true
         }
+
+        playerView.setOnTouchListener(touchListener)
     }
 
     private fun showGestureText(text: String) {
