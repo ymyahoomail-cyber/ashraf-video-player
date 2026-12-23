@@ -246,8 +246,7 @@ class PlayerActivity : AppCompatActivity() {
         val extractorsFactory = DefaultExtractorsFactory()
             .setConstantBitrateSeekingEnabled(true)
 
-        val mediaSourceFactory = DefaultMediaSourceFactory(this)
-            .setExtractorsFactory(extractorsFactory)
+        val mediaSourceFactory = DefaultMediaSourceFactory(this, extractorsFactory)
 
         val renderersFactory = DefaultRenderersFactory(this)
             .setExtensionRendererMode(
@@ -265,7 +264,7 @@ class PlayerActivity : AppCompatActivity() {
         playerView.player = player
         playerView.useController = false
 
-        player.seekParameters = SeekParameters.CLOSEST_SYNC
+        player.setSeekParameters(SeekParameters.CLOSEST_SYNC)
 
         player.addListener(object : Player.Listener {
             override fun onPlaybackStateChanged(state: Int) {
