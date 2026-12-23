@@ -7,7 +7,7 @@
     android:background="#000000"
     tools:context=".PlayerActivity">
 
-    <!-- ==================== VIDEO SURFACE ==================== -->
+    <!-- VIDEO SURFACE -->
     <androidx.media3.ui.PlayerView
         android:id="@+id/playerView"
         android:layout_width="match_parent"
@@ -16,14 +16,14 @@
         app:resize_mode="fit"
         app:surface_type="surface_view" />
 
-    <!-- ==================== CONTROLS OVERLAY ==================== -->
+    <!-- CONTROLS OVERLAY -->
     <FrameLayout
         android:id="@+id/controlsOverlay"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:visibility="visible">
 
-        <!-- ---------- TOP BAR (transparent, no background) ---------- -->
+        <!-- TOP BAR (transparent, no background) -->
         <LinearLayout
             android:id="@+id/topBar"
             android:layout_width="match_parent"
@@ -35,7 +35,7 @@
             android:paddingTop="10dp"
             android:paddingBottom="10dp">
 
-            <!-- ============ Row 1: clean icons, no circle bg ============ -->
+            <!-- Row 1: clean icons, no circle bg -->
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -153,7 +153,7 @@
                     app:tint="#FFFFFF" />
             </LinearLayout>
 
-            <!-- ============ Row 2: circular dark buttons, left-aligned ============ -->
+            <!-- Row 2: circular dark buttons, left-aligned -->
             <LinearLayout
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
@@ -238,7 +238,7 @@
             </LinearLayout>
         </LinearLayout>
 
-        <!-- ---------- BOTTOM BAR (transparent, no background) ---------- -->
+        <!-- BOTTOM BAR (transparent, no background) -->
         <LinearLayout
             android:id="@+id/bottomBar"
             android:layout_width="match_parent"
@@ -249,7 +249,7 @@
             android:paddingEnd="12dp"
             android:paddingBottom="14dp">
 
-            <!-- ============ Timestamps ABOVE the SeekBar ============ -->
+            <!-- Timestamps ABOVE the SeekBar -->
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -287,7 +287,7 @@
                     android:shadowRadius="3" />
             </LinearLayout>
 
-            <!-- ============ SeekBar ============ -->
+            <!-- SeekBar -->
             <SeekBar
                 android:id="@+id/seekBar"
                 android:layout_width="match_parent"
@@ -300,7 +300,7 @@
                 android:thumbTint="#60A5FA"
                 android:splitTrack="false" />
 
-            <!-- ============ Bottom controls row (clean white icons, NO circle bg) ============ -->
+            <!-- Bottom controls row (clean white icons, NO circle bg) -->
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -390,7 +390,7 @@
         </LinearLayout>
     </FrameLayout>
 
-    <!-- ==================== EQUALIZER SLIDE-OVER PANEL (Right) ==================== -->
+    <!-- EQUALIZER SLIDE-OVER PANEL (Right) -->
     <LinearLayout
         android:id="@+id/equalizerPanel"
         android:layout_width="260dp"
@@ -528,7 +528,7 @@
             android:thumbTint="#60A5FA" />
     </LinearLayout>
 
-    <!-- ==================== BRIGHTNESS COMPACT FLOATING BAR (Left) ==================== -->
+    <!-- BRIGHTNESS COMPACT FLOATING BAR (Left) -->
     <LinearLayout
         android:id="@+id/brightnessBarContainer"
         android:layout_width="52dp"
@@ -565,7 +565,7 @@
         </FrameLayout>
     </LinearLayout>
 
-    <!-- ==================== VOLUME COMPACT FLOATING BAR (Right) ==================== -->
+    <!-- VOLUME COMPACT FLOATING BAR (Right) -->
     <LinearLayout
         android:id="@+id/volumeBarContainer"
         android:layout_width="52dp"
@@ -602,7 +602,7 @@
         </FrameLayout>
     </LinearLayout>
 
-    <!-- ==================== CENTER GESTURE READOUT ==================== -->
+    <!-- CENTER GESTURE READOUT -->
     <TextView
         android:id="@+id/tvGesture"
         android:layout_width="wrap_content"
@@ -619,7 +619,7 @@
         android:textStyle="bold"
         android:visibility="gone" />
 
-    <!-- ==================== UNLOCK BUTTON (visible when locked) ==================== -->
+    <!-- UNLOCK BUTTON (visible when locked) -->
     <ImageButton
         android:id="@+id/btnUnlock"
         android:layout_width="48dp"
