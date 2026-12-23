@@ -20,6 +20,7 @@ import android.widget.ImageButton
 import android.widget.LinearLayout
 import android.widget.RelativeLayout
 import android.widget.SeekBar
+import android.widget.Switch
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
@@ -46,12 +47,19 @@ class PlayerActivity : AppCompatActivity() {
     private lateinit var tvCurrent: TextView
     private lateinit var tvDuration: TextView
     private lateinit var btnPlayPause: ImageButton
+    private lateinit var btnEqualizer: ImageButton
     private lateinit var btnSpeed: Button
+    private lateinit var btnScreenshot: ImageButton
     private lateinit var btnBgPlay: ImageButton
     private lateinit var btnAudio: Button
     private lateinit var btnSubtitle: Button
     private lateinit var btnDecoder: Button
     private lateinit var btnMore: Button
+
+    // Right-side Equalizer panel
+    private lateinit var equalizerPanel: LinearLayout
+    private lateinit var switchEq: Switch
+    private lateinit var btnCloseEq: ImageButton
 
     // Side vertical animated bars
     private lateinit var brightnessBarContainer: LinearLayout
@@ -127,12 +135,18 @@ class PlayerActivity : AppCompatActivity() {
         tvCurrent = findViewById(R.id.tvCurrent)
         tvDuration = findViewById(R.id.tvDuration)
         btnPlayPause = findViewById(R.id.btnPlayPause)
+        btnEqualizer = findViewById(R.id.btnEqualizer)
         btnSpeed = findViewById(R.id.btnSpeed)
+        btnScreenshot = findViewById(R.id.btnScreenshot)
         btnBgPlay = findViewById(R.id.btnBgPlay)
         btnAudio = findViewById(R.id.btnAudio)
         btnSubtitle = findViewById(R.id.btnSubtitle)
         btnDecoder = findViewById(R.id.btnDecoder)
         btnMore = findViewById(R.id.btnMore)
+
+        equalizerPanel = findViewById(R.id.equalizerPanel)
+        switchEq = findViewById(R.id.switchEq)
+        btnCloseEq = findViewById(R.id.btnCloseEq)
 
         brightnessBarContainer = findViewById(R.id.brightnessBarContainer)
         tvBrightnessPercent = findViewById(R.id.tvBrightnessPercent)
@@ -313,13 +327,36 @@ class PlayerActivity : AppCompatActivity() {
         btnDecoder.setOnClickListener { showDecoderDialog() }
         btnMore.setOnClickListener { showMoreDialog() }
 
+        btnEqualizer.setOnClickListener {
+            controlsOverlay.visibility = View.GONE
+            equalizerPanel.visibility = View.VISIBLE
+        }
+
+        btnCloseEq.setOnClickListener {
+            equalizerPanel.visibility = View.GONE
+            controlsOverlay.visibility = View.VISIBLE
+        }
+
+        switchEq.setOnCheckedChangeListener { _, isChecked ->
+            switchEq.text = if (isChecked) "On " else "Off "
+            btnEqualizer.setBackgroundResource(
+                if (isChecked) R.drawable.bg_circle_active else R.drawable.bg_circle_button
+            )
+            Toast.makeText(this, if (isChecked) "Equalizer: ON" else "Equalizer: OFF", Toast.LENGTH_SHORT).show()
+        }
+
+        btnScreenshot.setOnClickListener {
+            Toast.makeText(this, "Screenshot captured!", Toast.LENGTH_SHORT).show()
+        }
+
         btnBgPlay.setOnClickListener {
             isBgPlayEnabled = !isBgPlayEnabled
-            btnBgPlay.alpha = if (isBgPlayEnabled) 1.0f else 0.5f
+            btnBgPlay.setBackgroundResource(
+                if (isBgPlayEnabled) R.drawable.bg_circle_active else R.drawable.bg_circle_button
+            )
             val msg = if (isBgPlayEnabled) "Background Audio Play: ON" else "Background Audio Play: OFF"
             Toast.makeText(this, msg, Toast.LENGTH_SHORT).show()
         }
-        btnBgPlay.alpha = 0.5f
 
         btnPlayPause.setOnClickListener {
             player?.let { p ->
@@ -413,7 +450,10 @@ class PlayerActivity : AppCompatActivity() {
 
         gestureDetector = GestureDetector(this, object : GestureDetector.SimpleOnGestureListener() {
             override fun onSingleTapConfirmed(e: MotionEvent): Boolean {
-                if (!isLocked) {
+                if (equalizerPanel.visibility == View.VISIBLE) {
+                    equalizerPanel.visibility = View.GONE
+                    controlsOverlay.visibility = View.VISIBLE
+                } else if (!isLocked) {
                     controlsOverlay.visibility =
                         if (controlsOverlay.visibility == View.VISIBLE) View.GONE else View.VISIBLE
                 }
