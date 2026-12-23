@@ -35,6 +35,7 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.SeekParameters
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.extractor.DefaultExtractorsFactory
+import androidx.media3.extractor.mkv.MatroskaExtractor
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
 import kotlin.math.abs
@@ -199,12 +200,14 @@ class PlayerActivity : AppCompatActivity() {
 
         val extractorsFactory = DefaultExtractorsFactory()
             .setConstantBitrateSeekingEnabled(true)
+            .setConstantBitrateSeekingAlwaysEnabled(true)
+            .setMatroskaExtractorFlags(MatroskaExtractor.FLAG_DISABLE_SEEK_FOR_CUES)
         val mediaSourceFactory = DefaultMediaSourceFactory(this, extractorsFactory)
 
         player = ExoPlayer.Builder(this)
             .setMediaSourceFactory(mediaSourceFactory)
             .build().also { p ->
-                p.setSeekParameters(SeekParameters.CLOSEST_SYNC)
+                p.setSeekParameters(SeekParameters.PREVIOUS_SYNC)
                 playerView.player = p
                 p.setMediaItem(MediaItem.fromUri(uri))
                 p.prepare()
